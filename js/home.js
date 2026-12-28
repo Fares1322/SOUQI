@@ -1,26 +1,40 @@
 import { load, errorText } from './firebase.js';
-const MAIN = [['women','الملابس النسائية'],['men','الملابس الرجالية'],['kids','ملابس الأطفال'],['women-acc','الإكسسوارات النسائية'],['men-acc','الإكسسوارات الرجالية']];
+import { SECTIONS } from './taxonomy.js';
 const $ = id => document.getElementById(id);
-let cats = MAIN.map(([id,name]) => ({id,name})), products = [];
+let cats = [], products = [], shown = [], fb, turn = 0;
+const fallback = Object.entries(SECTIONS).map(([id,[name]]) => ({ id, name, parentId:'' }));
 function el(tag, text, cls) { const n = document.createElement(tag); n.textContent = text || ''; if (cls) n.className = cls; return n; }
+const names = id => { const c = cats.find(x => x.id === id); return c ? [c.name,c.nameFr,c.nameEn].join(' ') : ''; };
+const link = (c, on) => { const a = el('a', c.name, on ? 'on' : ''); a.href = '#' + c.id; return a; };
 function render() {
-  const cat = location.hash.slice(1), q = $('q').value.trim();
-  $('cats').replaceChildren(...cats.filter(c => !c.parentId).map(c => {
-    const a = el('a', c.name, c.id === cat ? 'on' : ''); a.href = '#' + (c.id === cat ? '' : c.id); return a; }));
-  const list = products.filter(p => (!cat || p.mainCategory === cat) && String(p.name).includes(q));
-  $('products').replaceChildren(...list.map(p => {
+  const id = location.hash.slice(1), q = $('q').value.trim().toLowerCase();
+  const all = cats.some(c => !c.parentId) ? cats : [...fallback, ...cats];
+  const cur = all.find(c => c.id === id), subs = all.filter(c => (c.parentId || '') === id);
+  let list = q ? all.filter(c => names(c.id).toLowerCase().includes(q)).slice(0,12) : subs.length ? subs : all.filter(c => c.parentId === cur?.parentId);
+  const back = cur ? [link({ id:cur.parentId || '', name:'رجوع' })] : [];
+  $('cats').replaceChildren(...back, ...list.map(c => link(c, c.id === id)));
+  $('where').textContent = cur?.name || 'المنتجات';
+  const found = (id ? shown : products).filter(p => [p.name, names(p.mainCategory), names(p.categoryId), names(p.subcategoryId)].join(' ').toLowerCase().includes(q));
+  $('products').replaceChildren(...found.map(p => {
     const card = el('article');
     if (p.images?.[0]) { const i = el('img'); i.src = p.images[0]; i.alt = p.name; i.loading = 'lazy'; card.append(i); }
     card.append(el('h3', p.name), el('b', `${p.price} دج`)); return card; }));
-  $('empty').hidden = list.length > 0;
+  $('empty').hidden = found.length > 0;
 }
-addEventListener('hashchange', render); $('q').addEventListener('input', render); render();
+const get = async (col, ...w) => (await fb.F.getDocs(fb.F.query(fb.F.collection(fb.db,col), ...w))).docs.map(d => ({ id:d.id, ...d.data() }));
+const approved = (...w) => get('products', fb.F.where('status','==','approved'), ...w, fb.F.limit(16));
+async function go() {
+  const id = location.hash.slice(1), now = ++turn; shown = []; render();
+  if (!id || !fb) return;
+  try {
+    const found = (await Promise.all(['mainCategory','categoryId','subcategoryId'].map(k => approved(fb.F.where(k,'==',id))))).flat();
+    if (now === turn) { shown = found; render(); }
+  } catch (e) { console.error(e); $('note').textContent = errorText(e); }
+}
+addEventListener('hashchange', go); $('q').addEventListener('input', render); render();
 try {
-  const { F, db } = await load();
-  const get = async (name, ...c) => (await F.getDocs(F.query(F.collection(db, name), ...c))).docs.map(d => ({ id: d.id, ...d.data() }));
-  const found = await get('categories', F.where('active','==',true));
-  found.sort((a,b) => a.order - b.order);
-  cats = [...(found.some(c => !c.parentId) ? [] : cats), ...found];
-  products = await get('products', F.where('status','==','approved'), F.limit(16));
-  render();
+  fb = await load();
+  cats = (await get('categories', fb.F.where('active','==',true))).sort((a,b) => a.order - b.order);
+  products = await approved();
+  await go();
 } catch (e) { console.error(e); $('note').textContent = errorText(e); }

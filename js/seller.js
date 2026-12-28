@@ -18,9 +18,12 @@ guard('seller', async ({ F, db, user, me, all }) => {
 
   const subs = await all('categories', F.where('active','==',true));
   const f = $('product'), v = $('variant');
-  f.main.replaceChildren(...Object.entries(MAIN).map(([value,t]) => el('option', t, { value })));
-  const fillSubs = () => f.sub.replaceChildren(el('option','بدون تصنيف فرعي',{ value:'' }), ...subs.filter(c => c.parentId === f.main.value).map(c => el('option', c.name, { value:c.id })));
-  f.main.onchange = fillSubs; fillSubs();
+  const sections = { ...MAIN, ...Object.fromEntries(subs.filter(c => !c.parentId).map(c => [c.id, c.name])) };
+  f.main.replaceChildren(...Object.entries(sections).map(([value,t]) => el('option', t, { value })));
+  const fill = (select, parent, text) => select.replaceChildren(el('option', text, { value:'' }), ...subs.filter(c => c.parentId === parent).sort((a,b) => a.order - b.order).map(c => el('option', c.name, { value:c.id })));
+  const fillLeaf = () => { fill(f.leaf, f.sub.value || '-', 'اختر التصنيف الفرعي'); f.leaf.required = f.leaf.options.length > 1; };
+  const fillSubs = () => { fill(f.sub, f.main.value, 'اختر التصنيف'); fillLeaf(); };
+  f.main.onchange = fillSubs; f.sub.onchange = fillLeaf; f.sub.required = true; fillSubs();
   let products = [], variants = [];
   async function refresh() {
     [products, variants] = await Promise.all([all('products', mine), all('productVariants', mine)]);
@@ -30,7 +33,7 @@ guard('seller', async ({ F, db, user, me, all }) => {
     $('list').replaceChildren(...products.map(p => {
       const li = el('li', `${p.name}: ${p.price} دج (${state[p.status]}) `);
       const edit = el('button','تعديل',{ type:'button' }), del = el('button','حذف',{ type:'button' });
-      edit.onclick = () => { f.pid.value = p.id; f.name.value = p.name; f.desc.value = p.description; f.price.value = p.price; f.main.value = p.mainCategory; fillSubs(); f.sub.value = p.categoryId; f.scrollIntoView(); };
+      edit.onclick = () => { f.pid.value = p.id; f.name.value = p.name; f.desc.value = p.description; f.price.value = p.price; f.main.value = p.mainCategory; fillSubs(); f.sub.value = p.categoryId; fillLeaf(); f.leaf.value = p.subcategoryId || ''; f.scrollIntoView(); };
       let armed = false;
       del.onclick = async () => { if (!armed) { armed = true; del.textContent = 'تأكيد الحذف'; return; } await F.deleteDoc(F.doc(db,'products',p.id)); await refresh(); };
       li.append(edit, del); return li; }));
@@ -44,7 +47,7 @@ guard('seller', async ({ F, db, user, me, all }) => {
     const images = files.length ? await Promise.all(files.map(shrink)) : old?.images;
     if (!images) throw new Error('image');
     const ref = old ? F.doc(db,'products',old.id) : F.doc(F.collection(db,'products'));
-    await F.setDoc(ref, { sellerId:uid, name:f.name.value.trim(), description:f.desc.value.trim(), price:Number(f.price.value), mainCategory:f.main.value, categoryId:f.sub.value, images, status:'pending', createdAt: old?.createdAt || F.serverTimestamp() });
+    await F.setDoc(ref, { sellerId:uid, name:f.name.value.trim(), description:f.desc.value.trim(), price:Number(f.price.value), mainCategory:f.main.value, categoryId:f.sub.value, subcategoryId:f.leaf.value, images, status:'pending', createdAt: old?.createdAt || F.serverTimestamp() });
     f.reset(); f.pid.value = ''; fillSubs(); await refresh();
   });
   on(v, async () => {
