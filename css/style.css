@@ -20,4 +20,5 @@ article{background:#fff;border-radius:10px;padding:10px}article img{width:100%;a
 nav a:last-child:nth-child(odd){grid-column:1/-1}
 textarea{font:inherit;display:block;width:100%;max-width:440px;border:1px solid var(--o);border-radius:8px}
 details{padding:6px 10px;border-inline-start:2px solid var(--o)}summary{padding:8px 0;cursor:pointer}details button{width:auto;margin:4px}
+header span a,nav-x a{margin-inline-start:12px}#item img{max-width:100%;height:auto}
 ul{padding:0;list-style:none}li{padding:10px 0;border-bottom:1px solid var(--o);overflow-wrap:anywhere}li button{width:auto;margin:4px}
