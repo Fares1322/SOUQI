@@ -16,4 +16,7 @@ nav a.on{background:var(--g);color:var(--i)}
 #products{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
 article{background:#fff;border-radius:10px;padding:10px}article img{width:100%;aspect-ratio:3/4;object-fit:cover}
 .box{max-width:480px;margin:auto}label{display:block;margin:12px 0}label input,label select{display:block}
-.tabs{display:flex;gap:6px}
+.tabs{display:flex;gap:6px}.tabs button{padding:4px;font-size:.9rem}.tabs .on{background:var(--g);color:var(--i)}
+nav a:last-child:nth-child(odd){grid-column:1/-1}
+textarea{font:inherit;display:block;width:100%;max-width:440px;border:1px solid var(--o);border-radius:8px}
+ul{padding:0;list-style:none}li{padding:10px 0;border-bottom:1px solid var(--o);overflow-wrap:anywhere}li button{width:auto;margin:4px}
