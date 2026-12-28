@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{db}/documents {
+  function signed() { return request.auth != null; }
+  function isAdmin() {
+    return signed() && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.role == 'admin';
+  }
+  match /users/{uid} {
+    allow read: if signed() && (request.auth.uid == uid || isAdmin());
+    allow create: if signed() && request.auth.uid == uid
+      && request.resource.data.keys().hasOnly(['name','email','role','status','createdAt'])
+      && request.resource.data.keys().hasAll(['name','email','role','status','createdAt'])
+      && request.resource.data.name is string
+      && request.resource.data.name.size() > 1 && request.resource.data.name.size() < 80
+      && request.resource.data.email == request.auth.token.email
+      && request.resource.data.role in ['customer','seller','affiliate']
+      && request.resource.data.status == (request.resource.data.role == 'customer' ? 'active' : 'pending')
+      && request.resource.data.createdAt == request.time;
+    allow update: if isAdmin() || (signed() && request.auth.uid == uid
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+      && request.resource.data.name is string
+      && request.resource.data.name.size() > 1 && request.resource.data.name.size() < 80);
+  }
+  match /categories/{id} {
+    allow read: if resource.data.active == true || isAdmin();
+    allow write: if isAdmin();
+  }
+  match /products/{id} {
+    allow read: if resource.data.status == 'approved' || isAdmin();
+  }
+  match /adminLogs/{id} {
+    allow read: if isAdmin();
+    allow create: if isAdmin() && request.resource.data.actorId == request.auth.uid;
+  }
+  // كل ما عدا ذلك مرفوض حتى مرحلته
+ }
+}
