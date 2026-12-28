@@ -9,6 +9,7 @@ function setMode(m) {
   document.querySelectorAll('[data-for]').forEach(n => {
     const show = n.dataset.for.includes(m); n.hidden = !show;
     n.querySelectorAll('input,select').forEach(i => i.disabled = !show); });
+  document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
   $('go').textContent = { login:'دخول', register:'إنشاء الحساب', reset:'إرسال رابط الاستعادة' }[m]; say('');
 }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => setMode(b.dataset.mode));
@@ -20,6 +21,8 @@ async function show(user) {
   const d = snap.data();
   $('who').textContent = d ? `${d.name}، حساب ${ROLES[d.role]} (${STATUS[d.status]})` : 'لم يكتمل ملف حسابك.';
   $('repair').hidden = !!d;
+  const page = { seller:'seller.html', admin:'admin.html' }[d?.role];
+  $('panel').hidden = !page; if (page) $('panel').href = page;
 }
 const profile = (user, name, role) => fb.F.setDoc(fb.F.doc(fb.db, 'users', user.uid), {
   name, role, email: user.email, status: role === 'customer' ? 'active' : 'pending', createdAt: fb.F.serverTimestamp() });

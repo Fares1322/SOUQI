@@ -19,7 +19,8 @@ try {
   const { F, db } = await load();
   const get = async (name, ...c) => (await F.getDocs(F.query(F.collection(db, name), ...c))).docs.map(d => ({ id: d.id, ...d.data() }));
   const found = await get('categories', F.where('active','==',true));
-  if (found.length) cats = found.sort((a,b) => a.order - b.order);
-  products = await get('products', F.where('status','==','approved'), F.limit(40));
+  found.sort((a,b) => a.order - b.order);
+  cats = [...(found.some(c => !c.parentId) ? [] : cats), ...found];
+  products = await get('products', F.where('status','==','approved'), F.limit(16));
   render();
 } catch (e) { console.error(e); $('note').textContent = errorText(e); }

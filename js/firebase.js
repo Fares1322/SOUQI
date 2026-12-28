@@ -12,5 +12,6 @@ export const errorText = e => ({
   'auth/email-already-in-use': 'هذا البريد مسجل من قبل.',
   'auth/weak-password': 'كلمة المرور قصيرة (6 أحرف على الأقل).',
   'auth/network-request-failed': 'لا يوجد اتصال. تحقق من الشبكة ثم أعد المحاولة.',
+  image: 'أضف صورة صالحة للمنتج.',
   'permission-denied': 'ليست لديك صلاحية لهذه العملية.'
 }[e.code || e.message] || 'تعذر إتمام العملية. أعد المحاولة.');
