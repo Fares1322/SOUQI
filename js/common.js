@@ -11,7 +11,7 @@ export async function guard(role, start) {
       stop(); if (!user) return location.replace('auth.html');
       try {
         const me = (await fb.F.getDoc(fb.F.doc(fb.db,'users',user.uid))).data();
-        if (me?.role !== role) return say('هذه الصفحة ليست لنوع حسابك.');
+        if (![role].flat().includes(me?.role)) return say('هذه الصفحة ليست لنوع حسابك.');
         const all = async (col, ...w) => (await fb.F.getDocs(fb.F.query(fb.F.collection(fb.db,col), ...w))).docs.map(d => ({ id:d.id, ...d.data() }));
         await start({ ...fb, user, me, all });
       } catch (e) { fail(e); }

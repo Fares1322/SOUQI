@@ -18,7 +18,8 @@ function render() {
   $('products').replaceChildren(...found.map(p => {
     const card = el('article');
     if (p.images?.[0]) { const i = el('img'); i.src = p.images[0]; i.alt = p.name; i.loading = 'lazy'; card.append(i); }
-    card.append(el('h3', p.name), el('b', `${p.price} دج`)); return card; }));
+    const more = el('a', 'التفاصيل والطلب'); more.href = `product.html?id=${p.id}`;
+    card.append(el('h3', p.name), el('b', `${p.price} دج`), el('br'), more); return card; }));
   $('empty').hidden = found.length > 0;
 }
 const get = async (col, ...w) => (await fb.F.getDocs(fb.F.query(fb.F.collection(fb.db,col), ...w))).docs.map(d => ({ id:d.id, ...d.data() }));

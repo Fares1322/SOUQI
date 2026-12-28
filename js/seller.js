@@ -27,7 +27,7 @@ guard('seller', async ({ F, db, user, me, all }) => {
   let products = [], variants = [];
   async function refresh() {
     [products, variants] = await Promise.all([all('products', mine), all('productVariants', mine)]);
-    const logs = (await all('inventoryLogs', mine)).sort((a,b) => b.at - a.at).slice(0,20);
+    const logs = (await all('inventoryLogs', mine)).sort((a,b) => b.at.toMillis() - a.at.toMillis()).slice(0,20);
     const label = x => `${products.find(p => p.id === x.productId)?.name || 'منتج محذوف'}، ${x.size}، ${x.color}`;
     const state = { pending:'قيد المراجعة', approved:'معتمد', rejected:'مرفوض' };
     $('list').replaceChildren(...products.map(p => {
