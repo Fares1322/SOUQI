@@ -25,8 +25,52 @@ service cloud.firestore {
     allow read: if resource.data.active == true || isAdmin();
     allow write: if isAdmin();
   }
+  function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+  function owns() { return signed() && resource.data.sellerId == request.auth.uid; }
+  function activeSeller() { return signed() && me().role == 'seller' && me().status == 'active'; }
+  function img(l, i) { return l.size() <= i || (l[i] is string && l[i].size() < 130000 && l[i].matches('data:image/jpeg;base64,.*')); }
+  function validProduct() {
+    let d = request.resource.data;
+    return d.keys().hasOnly(['sellerId','name','description','price','mainCategory','categoryId','images','status','createdAt'])
+      && d.sellerId == request.auth.uid && d.status == 'pending'
+      && d.name is string && d.name.size() <= 80 && d.description is string && d.description.size() <= 1000
+      && d.price is int && d.price > 0
+      && d.mainCategory in ['women','men','kids','women-acc','men-acc']
+      && d.images is list && d.images.size() >= 1 && d.images.size() <= 3 && img(d.images,0) && img(d.images,1) && img(d.images,2);
+  }
+  match /stores/{uid} {
+    allow read: if signed() && (request.auth.uid == uid || isAdmin());
+    allow create, update: if signed() && request.auth.uid == uid && me().role == 'seller'
+      && request.resource.data.keys().hasOnly(['ownerId','name','wilaya','phone'])
+      && request.resource.data.ownerId == uid;
+  }
   match /products/{id} {
-    allow read: if resource.data.status == 'approved' || isAdmin();
+    allow read: if resource.data.status == 'approved' || owns() || isAdmin();
+    allow create: if activeSeller() && validProduct();
+    allow update: if (owns() && activeSeller() && validProduct())
+      || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+    allow delete: if owns() && activeSeller();
+  }
+  match /productVariants/{id} {
+    allow read: if owns() || isAdmin();
+    allow create, update: if activeSeller() && request.resource.data.sellerId == request.auth.uid
+      && request.resource.data.keys().hasOnly(['sellerId','productId','size','color','stock','minStock','lastLogId'])
+      && get(/databases/$(db)/documents/products/$(request.resource.data.productId)).data.sellerId == request.auth.uid
+      && request.resource.data.stock is int && request.resource.data.stock >= 0
+      && request.resource.data.minStock is int && request.resource.data.minStock >= 0
+      && (resource == null || (resource.data.sellerId == request.auth.uid
+          && resource.data.productId == request.resource.data.productId
+          && resource.data.lastLogId != request.resource.data.lastLogId))
+      && !exists(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId))
+      && getAfter(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId)).data.variantId == id
+      && getAfter(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId)).data.before == (resource == null ? 0 : resource.data.stock)
+      && getAfter(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId)).data.after == request.resource.data.stock;
+  }
+  match /inventoryLogs/{id} {
+    allow read: if owns() || isAdmin();
+    allow create: if activeSeller() && request.resource.data.sellerId == request.auth.uid
+      && request.resource.data.actorId == request.auth.uid && request.resource.data.at == request.time
+      && getAfter(/databases/$(db)/documents/productVariants/$(request.resource.data.variantId)).data.lastLogId == id;
   }
   match /adminLogs/{id} {
     allow read: if isAdmin();
