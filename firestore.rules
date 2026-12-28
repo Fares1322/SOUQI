@@ -39,6 +39,67 @@ service cloud.firestore {
       && (d.subcategoryId == '' || get(/databases/$(db)/documents/categories/$(d.subcategoryId)).data.parentId == d.categoryId)
       && d.images is list && d.images.size() >= 1 && d.images.size() <= 3 && img(d.images,0) && img(d.images,1) && img(d.images,2);
   }
+  function at(c, i) { return /databases/$(db)/documents/$(c)/$(i); }
+  function closed(s) { return s in ['cancelled','returned']; }
+  function reserve(vid) {
+    let oid = request.resource.data.lastLogId;
+    let o = getAfter(at('orders', oid)).data;
+    return !exists(at('orders', oid)) && o.variantId == vid && o.customerId == request.auth.uid
+      && request.resource.data.stock == resource.data.stock - o.qty && request.resource.data.stock >= 0;
+  }
+  function restock(vid) {
+    let oid = request.resource.data.lastLogId.split('_')[0];
+    let o = get(at('orders', oid)).data;
+    return request.resource.data.lastLogId == oid + '_r' && o.variantId == vid
+      && !closed(o.status) && closed(getAfter(at('orders', oid)).data.status)
+      && request.resource.data.stock == resource.data.stock + o.qty;
+  }
+  function orderLog(id) {
+    let d = request.resource.data;
+    let v = getAfter(at('productVariants', d.variantId)).data;
+    return signed() && d.actorId == request.auth.uid && d.at == request.time && d.type in ['order','restock']
+      && !exists(at('inventoryLogs', id)) && v.lastLogId == id && d.sellerId == v.sellerId
+      && d.before == get(at('productVariants', d.variantId)).data.stock && d.after == v.stock;
+  }
+  function validOrder(oid) {
+    let d = request.resource.data;
+    let p = get(at('products', d.productId)).data;
+    let r = get(at('shipping', p.sellerId)).data;
+    let v = get(at('productVariants', d.variantId)).data;
+    let after = getAfter(at('productVariants', d.variantId)).data;
+    return d.keys().hasOnly(['customerId','sellerId','productId','variantId','label','qty','price','shipping','total','fullName','phone','wilaya','commune','address','delivery','source','status','history','createdAt'])
+      && d.customerId == request.auth.uid && d.status == 'new' && d.source == 'store' && d.createdAt == request.time
+      && d.history.keys().hasOnly(['new']) && d.history['new'].by == request.auth.uid && d.history['new'].at == request.time
+      && d.qty is int && d.qty >= 1 && d.qty <= 5 && d.delivery in ['home','office']
+      && d.phone.matches('0[0-9]{8,9}') && d.fullName.size() <= 80 && d.label.size() <= 160 && d.address.size() <= 160 && d.commune.size() <= 60
+      && p.status == 'approved' && d.sellerId == p.sellerId && get(at('users', p.sellerId)).data.status == 'active'
+      && d.price == p.price && d.shipping == r.get(['wilayas', d.wilaya], r)[d.delivery]
+      && d.total == d.price * d.qty + d.shipping
+      && v.productId == d.productId && after.lastLogId == oid && after.stock == v.stock - d.qty;
+  }
+  function validMove(oid) {
+    let d = request.resource.data;
+    let o = resource.data;
+    let next = {'new':['review','processing','confirmed','cancelled'], 'review':['processing','confirmed','cancelled'], 'processing':['confirmed','cancelled'], 'confirmed':['preparing','cancelled'], 'preparing':['shipped','cancelled'], 'shipped':['delivered','failed'], 'failed':['returned'], 'delivered':['returned'], 'cancelled':[], 'returned':[]};
+    return d.diff(o).affectedKeys().hasOnly(['status','history','tracking']) && d.status in next[o.status]
+      && d.history.diff(o.history).affectedKeys().hasOnly([d.status])
+      && d.history[d.status].by == request.auth.uid && d.history[d.status].at == request.time
+      && (!closed(d.status) || getAfter(at('productVariants', o.variantId)).data.lastLogId == oid + '_r');
+  }
+  match /orders/{id} {
+    allow read: if signed() && (resource.data.customerId == request.auth.uid || resource.data.sellerId == request.auth.uid || isAdmin());
+    allow create: if signed() && me().role == 'customer' && me().status == 'active' && validOrder(id);
+    allow update: if signed() && validMove(id)
+      && (isAdmin() || (resource.data.sellerId == request.auth.uid && me().status == 'active')
+        || (resource.data.customerId == request.auth.uid && resource.data.status == 'new' && request.resource.data.status == 'cancelled'));
+  }
+  match /shipping/{uid} {
+    allow read: if true;
+    allow create, update: if activeSeller() && request.auth.uid == uid
+      && request.resource.data.keys().hasOnly(['home','office','wilayas'])
+      && request.resource.data.home is int && request.resource.data.home >= 0
+      && request.resource.data.office is int && request.resource.data.office >= 0;
+  }
   match /stores/{uid} {
     allow read: if signed() && (request.auth.uid == uid || isAdmin());
     allow create, update: if signed() && request.auth.uid == uid && me().role == 'seller'
@@ -53,7 +114,10 @@ service cloud.firestore {
     allow delete: if owns() && activeSeller();
   }
   match /productVariants/{id} {
-    allow read: if owns() || isAdmin();
+    allow read: if owns() || isAdmin()
+      || get(/databases/$(db)/documents/products/$(resource.data.productId)).data.status == 'approved';
+    allow update: if signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock','lastLogId'])
+      && (reserve(id) || restock(id));
     allow create, update: if activeSeller() && request.resource.data.sellerId == request.auth.uid
       && request.resource.data.keys().hasOnly(['sellerId','productId','size','color','stock','minStock','lastLogId'])
       && get(/databases/$(db)/documents/products/$(request.resource.data.productId)).data.sellerId == request.auth.uid
@@ -69,6 +133,7 @@ service cloud.firestore {
   }
   match /inventoryLogs/{id} {
     allow read: if owns() || isAdmin();
+    allow create: if orderLog(id);
     allow create: if activeSeller() && request.resource.data.sellerId == request.auth.uid
       && request.resource.data.actorId == request.auth.uid && request.resource.data.at == request.time
       && getAfter(/databases/$(db)/documents/productVariants/$(request.resource.data.variantId)).data.lastLogId == id;
