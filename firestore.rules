@@ -31,11 +31,12 @@ service cloud.firestore {
   function img(l, i) { return l.size() <= i || (l[i] is string && l[i].size() < 130000 && l[i].matches('data:image/jpeg;base64,.*')); }
   function validProduct() {
     let d = request.resource.data;
-    return d.keys().hasOnly(['sellerId','name','description','price','mainCategory','categoryId','images','status','createdAt'])
+    return d.keys().hasOnly(['sellerId','name','description','price','mainCategory','categoryId','subcategoryId','images','status','createdAt'])
       && d.sellerId == request.auth.uid && d.status == 'pending'
       && d.name is string && d.name.size() <= 80 && d.description is string && d.description.size() <= 1000
       && d.price is int && d.price > 0
-      && d.mainCategory in ['women','men','kids','women-acc','men-acc']
+      && get(/databases/$(db)/documents/categories/$(d.categoryId)).data.parentId == d.mainCategory
+      && (d.subcategoryId == '' || get(/databases/$(db)/documents/categories/$(d.subcategoryId)).data.parentId == d.categoryId)
       && d.images is list && d.images.size() >= 1 && d.images.size() <= 3 && img(d.images,0) && img(d.images,1) && img(d.images,2);
   }
   match /stores/{uid} {
