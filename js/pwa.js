@@ -26,7 +26,7 @@ installButton.addEventListener('click', async () => {
     installButton.hidden = true;
     return;
   }
-  alert('لتثبيت سوقي: افتح قائمة المتصفح ⋮ ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».');
+  alert('لتثبيت سوقي: افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق». لا تختَر «إضافة إلى الشاشة الرئيسية» لأنها تنشئ اختصاراً عادياً.');
 });
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(error => console.warn('PWA service worker:', error)));

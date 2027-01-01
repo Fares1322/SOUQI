@@ -8,12 +8,25 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "background_color": "#f5f0e5",
   "theme_color": "#123d32",
   "icons": [
-    {"src": "assets/souqi-icon.jpg", "sizes": "192x192", "type": "image/jpeg", "purpose": "any"},
-    {"src": "assets/souqi-icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any"}
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/souqi-icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }
