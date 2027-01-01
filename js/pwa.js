@@ -1,3 +1,6 @@
+const style = document.createElement('style');
+style.textContent = '.souqi-install{position:fixed;z-index:1000;bottom:82px;inset-inline-start:16px;border:1px solid #c9a65b;border-radius:999px;background:#123d32;color:#fff;padding:11px 18px;font:700 14px Tajawal,Arial,sans-serif;box-shadow:0 5px 18px #0002;cursor:pointer}.souqi-install[hidden]{display:none}@media(min-width:760px){.souqi-install{bottom:22px}}';
+document.head.append(style);
 const installButton = document.createElement('button');
 installButton.type = 'button';
 installButton.className = 'souqi-install';
