@@ -84,11 +84,11 @@ service cloud.firestore {
         'new':['review','processing','confirmed','cancelled'],
         'review':['processing','confirmed','cancelled'],
         'processing':['confirmed','cancelled'],
-        'confirmed':['preparing','cancelled'],
+        'confirmed':['preparing','shipped','cancelled'],
         'preparing':['shipped','cancelled'],
         'shipped':['delivered','failed'],
         'failed':['returned'],
-        'delivered':['returned'],
+        'delivered':[],
         'cancelled':[],
         'returned':[]
       };
