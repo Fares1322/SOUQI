@@ -29,5 +29,5 @@ installButton.addEventListener('click', async () => {
   alert('لتثبيت سوقي: افتح قائمة Chrome ⋮ ثم اختر «تثبيت التطبيق». لا تختَر «إضافة إلى الشاشة الرئيسية» لأنها تنشئ اختصاراً عادياً.');
 });
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(error => console.warn('PWA service worker:', error)));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(registration => registration.update()).catch(error => console.warn('PWA service worker:', error)));
 }
