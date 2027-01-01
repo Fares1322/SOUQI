@@ -38,8 +38,8 @@ try {
       $('items').replaceChildren(...rows.map(r => r.li)); f.hidden = !rows.length; $('none').hidden = !!rows.length;
       return rows.map(r => r.i);
     }
-    f.wilaya.onchange = f.delivery.onchange = draw;
     let shown = await draw();
+    f.wilaya.onchange = f.delivery.onchange = async () => { shown = await draw(); };
     f.onsubmit = async ev => {
       ev.preventDefault(); const user = auth.currentUser;
       if (!user) return say('سجل الدخول بحساب زبون أولاً من «حسابي».');
