@@ -1,1 +1,52 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SOUQI | سوقي</title><link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@600;700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/style.css"></head><body><header><a class="logo" href="index.html">SOUQI سوقي</a><span><a href="cart.html">السلة</a> <a href="orders.html">طلباتي</a> <a href="auth.html">حسابي</a></span></header><section class="hero"><h1>سوقك الجزائري، عالم من الاختيارات</h1><input id="q" type="search" placeholder="ابحث عن منتج" aria-label="ابحث عن منتج"></section><main><nav id="cats" aria-label="الأقسام"></nav><p id="note" role="status"></p><h2 id="where">المنتجات</h2><div id="products"></div><p id="empty">لا توجد منتجات معروضة بعد.</p></main><footer>SOUQI سوقي، الأزياء والإكسسوارات في الجزائر</footer><script type="module" src="js/home.js"></script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#123d32">
+  <meta name="description" content="سوقي — سوق الأزياء الجزائري. اكتشف الملابس والأزياء من متاجر جزائرية.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/souqi-mark.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/souqi-mark.svg">
+  <title>SOUQI | سوقي — سوق الأزياء الجزائري</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <a class="logo" href="index.html" aria-label="سوقي — الرئيسية">SOUQI <span>سوقي</span></a>
+    <nav class="top-links" aria-label="القائمة الرئيسية">
+      <a href="cart.html">السلة</a>
+      <a href="orders.html">طلباتي</a>
+      <a href="auth.html">حسابي</a>
+    </nav>
+  </header>
+  <section class="hero">
+    <div class="hero-inner">
+      <p class="eyebrow">SOUQI · STYLE MADE LOCAL</p>
+      <h1>أناقتك تبدأ من <em>سوقي</em></h1>
+      <p class="intro">اكتشف اختيارات مميزة من الملابس والأزياء لدى المتاجر الجزائرية.</p>
+      <label class="search-wrap"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="ابحث عن منتج أو قسم..." aria-label="ابحث عن منتج أو قسم"></label>
+      <a class="browse-link" href="#products-title">اكتشف المنتجات <span aria-hidden="true">←</span></a>
+    </div>
+    <div class="hero-orbit" aria-hidden="true"><span>S</span></div>
+  </section>
+  <main>
+    <section class="section-block">
+      <div class="section-heading"><div><p class="eyebrow">DISCOVER</p><h2>تسوق حسب القسم</h2></div><span class="gold-line"></span></div>
+      <nav id="cats" class="categories" aria-label="أقسام المتجر"></nav>
+    </section>
+    <section class="section-block products-section">
+      <div class="section-heading"><div><p class="eyebrow">THE COLLECTION</p><h2 id="products-title">مختارات سوقي</h2></div><span class="gold-line"></span></div>
+      <p id="note" class="notice" role="status"></p>
+      <div id="products" class="product-grid"></div>
+      <p id="empty" class="empty-state">لا توجد منتجات معروضة حالياً. عُد قريباً لاكتشاف الجديد.</p>
+    </section>
+  </main>
+  <footer><a class="logo" href="index.html">SOUQI سوقي</a><p>وجهتك الجزائرية للأزياء والاختيارات المميزة.</p><small>© <span id="year"></span> SOUQI. جميع الحقوق محفوظة.</small></footer>
+  <script type="module" src="js/home.js"></script>
+  <script>document.getElementById('year').textContent = new Date().getFullYear(); if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));</script>
+</body>
+</html>
