@@ -1,0 +1,20 @@
+{
+  "name": "SOUQI | سوقي",
+  "short_name": "سوقي",
+  "description": "سوق الأزياء الجزائري",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f0e5",
+  "theme_color": "#123d32",
+  "icons": [
+    {
+      "src": "assets/souqi-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
