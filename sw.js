@@ -9,7 +9,7 @@ const SHELL = [
   './js/categories.js','./js/taxonomy.js','./js/wilayas.js','./js/stores.js',
   './js/public-store.js','./js/seller.js','./js/seller-store.js',
   './js/seller-products.js','./js/seller-inventory.js','./js/seller-logs.js',
-  './assets/icons/icon-192.png','./assets/icons/icon-512.png',
+  './assets/icons/icon-192.png','./assets/icons/icon-512.png','./assets/icons/icon-512.svg',
   './assets/souqi-icon.svg','./assets/souqi-mark.svg'
 ];
 self.addEventListener('install', event => {
