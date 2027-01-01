@@ -94,6 +94,12 @@ guard('seller', async ({ F, db, user, me, all }) => {
       throw Error('أدخل خياراً واحداً على الأقل، وتأكد من المقاس واللون والكميات.');
     if (new Set(variants.map(v => v.size + '|' + v.colorHex.toLowerCase())).size !== variants.length)
       throw Error('هناك خيار مكرر لنفس المقاس واللون.');
+    if (old) {
+      const existing = await all('productVariants', F.where('productId', '==', old.id));
+      const nextIds = new Set(variants.map(v => old.id + '_' + encodeURIComponent(v.size) + '_' + v.colorHex.slice(1).toLowerCase()));
+      if (existing.some(v => !nextIds.has(v.id)))
+        throw Error('لا تحذف أو تغيّر مقاس/لون خيار محفوظ حتى لا يبقى مخزونه قابلاً للطلب. اجعل كميته صفراً، ثم أضف الخيار الجديد.');
+    }
     if (!field('main').value || !field('sub').value) throw Error('اختر القسم الرئيسي والتصنيف.');
 
     const productRef = old ? F.doc(db, 'products', old.id) : F.doc(F.collection(db, 'products'));
