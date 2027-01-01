@@ -14,9 +14,9 @@
   "theme_color": "#123d32",
   "icons": [
     {
-      "src": "assets/souqi-icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
       "purpose": "any"
     }
   ]
