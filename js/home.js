@@ -1,7 +1,7 @@
 import { load, errorText } from './firebase.js';
 import { SECTIONS } from './taxonomy.js';
 const $ = id => document.getElementById(id);
-let cats = [], products = [], shown = [], fb, turn = 0;
+let cats = [], products = [], shown = [], stores = [], fb, turn = 0;
 const fallback = Object.entries(SECTIONS).map(([id,[name]]) => ({ id, name, parentId:'' }));
 function el(tag, text, cls) { const n = document.createElement(tag); n.textContent = text || ''; if (cls) n.className = cls; return n; }
 const names = id => { const c = cats.find(x => x.id === id); return c ? [c.name,c.nameFr,c.nameEn].join(' ') : ''; };
@@ -19,7 +19,7 @@ function render() {
     const card = el('article');
     if (p.images?.[0]) { const i = el('img'); i.src = p.images[0]; i.alt = p.name; i.loading = 'lazy'; card.append(i); }
     const more = el('a', 'التفاصيل والطلب'); more.href = `product.html?id=${p.id}`;
-    card.append(el('h3', p.name), el('b', `${p.price} دج`), el('br'), more); return card; }));
+    const shop=stores.find(s=>s.id===p.sellerId);\n    card.append(el('h3', p.name), el('b', `${p.price} دج`), ...(shop?[el('p',shop.name+' · '+shop.wilaya)]:[]), el('br'), more); return card; }));
   $('empty').hidden = found.length > 0;
 }
 const get = async (col, ...w) => (await fb.F.getDocs(fb.F.query(fb.F.collection(fb.db,col), ...w))).docs.map(d => ({ id:d.id, ...d.data() }));
