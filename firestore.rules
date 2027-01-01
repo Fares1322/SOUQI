@@ -73,7 +73,7 @@ service cloud.firestore {
       && d.qty is int && d.qty >= 1 && d.qty <= 5 && d.delivery in ['home','office']
       && d.phone.matches('0[0-9]{8,9}') && d.fullName.size() <= 80 && d.label.size() <= 160 && d.address.size() <= 160 && d.commune.size() <= 60
       && p.status == 'approved' && d.sellerId == p.sellerId && get(at('users', p.sellerId)).data.status == 'active'
-      && d.price == p.price && d.shipping == r.get(['wilayas', d.wilaya], r)[d.delivery]
+      && d.price == p.price && d.shipping == r.get(['wilayas', d.wilaya], {}).get(d.delivery, r.get(d.delivery, -1))
       && d.total == d.price * d.qty + d.shipping
       && v.productId == d.productId && after.lastLogId == oid && after.stock == v.stock - d.qty;
   }
