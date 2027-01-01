@@ -47,20 +47,27 @@ try {
       try {
         const before = JSON.stringify(shown.map(i => [i.price, i.ship])); shown = await draw();
         if (JSON.stringify(shown.map(i => [i.price, i.ship])) !== before) return say('تغير السعر، راجع المبلغ ثم أكد.');
-        if (shown.every(i => i.ship == null)) return say('البائع لم يحدد أسعار التوصيل بعد.');
-        for (const i of shown) {
-          if (i.ship == null) continue;
+        if (shown.some(i => i.ship == null || !i.sellerId)) throw Error('تعذر إتمام الطلب: تأكد أن كل البائعين حددوا أسعار التوصيل لهذه الولاية.');
+        if (shown.length > 150) throw Error('قسّم السلة إلى طلبات أصغر (150 صنفاً كحد أقصى في العملية الواحدة).');
+        const checked = await Promise.all(shown.map(async i => {
+          const v = await get('productVariants', i.vid);
+          if (!v || v.productId !== i.pid || v.sellerId !== i.sellerId || v.stock < i.qty)
+            throw Error('الكمية أو المنتج تغيّر ولم يعد متاحاً: ' + i.label + '. حدّث السلة ثم أعد المحاولة.');
+          return { i, v };
+        }));
+        const batch = F.writeBatch(db);
+        const at = F.serverTimestamp();
+        for (const { i, v } of checked) {
           const order = F.doc(F.collection(db,'orders')), vref = F.doc(db,'productVariants',i.vid);
-          const v = (await F.getDoc(vref)).data();
-          if (v.stock < i.qty) { say(`الكمية غير متوفرة: ${i.label}`); continue; }
-          const at = F.serverTimestamp(), b = F.writeBatch(db);
-          b.set(order, { customerId:user.uid, sellerId:i.sellerId, productId:i.pid, variantId:i.vid, label:i.label, qty:i.qty, price:i.price, shipping:i.ship, total:i.price*i.qty+i.ship,
+          batch.set(order, { customerId:user.uid, sellerId:i.sellerId, productId:i.pid, variantId:i.vid, label:i.label, qty:i.qty, price:i.price, shipping:i.ship, total:i.price*i.qty+i.ship,
             fullName:f.fullName.value.trim(), phone:f.phone.value.trim(), wilaya:f.wilaya.value, commune:f.commune.value.trim(), address:f.address.value.trim(), delivery:f.delivery.value,
             source:'store', status:'new', history:{ new:{ by:user.uid, at } }, createdAt:at });
-          b.update(vref, { stock:v.stock - i.qty, lastLogId:order.id });
-          b.set(F.doc(db,'inventoryLogs',order.id), { sellerId:i.sellerId, actorId:user.uid, productId:i.pid, variantId:i.vid, size:v.size, color:v.color, before:v.stock, after:v.stock - i.qty, type:'order', reason:'طلب جديد', at });
-          await b.commit(); write(read().filter(x => x.vid !== i.vid)); say('تم إرسال الطلب. تابعه من «طلباتي».');
+          batch.update(vref, { stock:v.stock - i.qty, lastLogId:order.id });
+          batch.set(F.doc(db,'inventoryLogs',order.id), { sellerId:i.sellerId, actorId:user.uid, productId:i.pid, variantId:i.vid, size:v.size, color:v.color, before:v.stock, after:v.stock - i.qty, type:'order', reason:'طلب جديد', at });
         }
+        await batch.commit();
+        write([]);
+        say('تم إرسال جميع طلبات السلة بنجاح. تابعها من «طلباتي».');
         await draw();
       } catch (e) { fail(e); } finally { button.disabled = false; }
     };
