@@ -1,0 +1,4 @@
+import { load,errorText } from './firebase.js';
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text||'';if(cls)n.className=cls;return n;};
+try{const {F,db}=await load(),snap=await F.getDocs(F.collection(db,'publicStores')),stores=snap.docs.map(d=>({id:d.id,...d.data()})).filter(s=>s.name&&s.wilaya).sort((a,b)=>a.name.localeCompare(b.name,'ar'));$('stores').replaceChildren(...stores.map(s=>{const a=document.createElement('a');a.className='store-card';a.href='store.html?id='+encodeURIComponent(s.id);a.append(el('span','S','store-mark'),el('h2',s.name),el('p',s.wilaya),el('b','زيارة المتجر ←'));return a;}));$('empty').hidden=stores.length>0;}catch(e){console.error(e);$('note').textContent=errorText(e);$('empty').hidden=true;}
