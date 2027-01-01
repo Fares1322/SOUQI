@@ -1,4 +1,4 @@
-const CACHE = 'souqi-shell-v10';
+const CACHE = 'souqi-shell-v11';
 const SHELL = [
   './','./index.html','./auth.html','./cart.html','./orders.html','./product.html',
   './seller.html','./seller-store.html','./seller-products.html','./seller-inventory.html',
