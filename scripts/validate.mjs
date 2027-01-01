@@ -13,7 +13,7 @@ for (const file of htmlFiles) {
   }
 }
 if (missing.length) throw new Error('Missing local assets:\\n' + missing.join('\\n'));
-for (const path of ['sw.js','assets/souqi-mark.svg','css/style.css','js/firebase.js','js/home.js']) {
+for (const path of ['sw.js','assets/souqi-mark.svg','css/style.css','js/firebase.js','js/home.js','seller-store.html','seller-products.html','seller-inventory.html','seller-logs.html','js/seller-store.js','js/seller-products.js','js/seller-inventory.js','js/seller-logs.js']) {
   if (!existsSync(path)) throw new Error('Missing required file: ' + path);
 }
-console.log('SOUQI static validation passed: ' + htmlFiles.length + ' HTML pages, manifest, and local assets.');
+for (const file of ['seller.html','seller-store.html','seller-products.html','seller-inventory.html','seller-logs.html','orders.html']) { const html=readFileSync(file,'utf8'); const ids=[...html.matchAll(/\\bid=[\"']([^\"']+)[\"']/g)].map(m=>m[1]); if(new Set(ids).size!==ids.length) throw new Error('Duplicate HTML id in '+file); }\nconsole.log('SOUQI static validation passed: ' + htmlFiles.length + ' HTML pages, manifest, and local assets.');
