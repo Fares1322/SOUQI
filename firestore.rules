@@ -109,6 +109,15 @@ service cloud.firestore {
       && request.resource.data.keys().hasOnly(['ownerId','name','wilaya','phone'])
       && request.resource.data.ownerId == uid;
   }
+  match /publicStores/{uid} {
+    allow read: if true;
+    allow create, update: if activeSeller() && request.auth.uid == uid
+      && request.resource.data.keys().hasOnly(['ownerId','name','wilaya','updatedAt'])
+      && request.resource.data.ownerId == uid
+      && request.resource.data.name is string && request.resource.data.name.size() > 1
+      && request.resource.data.wilaya is string && request.resource.data.wilaya.size() > 1;
+    allow delete: if false;
+  }
   match /products/{id} {
     allow read: if resource.data.status == 'approved' || owns() || isAdmin();
     allow create: if activeSeller() && validProduct();
