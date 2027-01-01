@@ -1,186 +1,199 @@
 rules_version = '2';
 service cloud.firestore {
- match /databases/{db}/documents {
-  function signed() { return request.auth != null; }
-  function isAdmin() {
-    return signed() && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.role == 'admin';
-  }
-  match /users/{uid} {
-    allow read: if signed() && (request.auth.uid == uid || isAdmin());
-    allow create: if signed() && request.auth.uid == uid
-      && request.resource.data.keys().hasOnly(['name','email','role','status','createdAt'])
-      && request.resource.data.keys().hasAll(['name','email','role','status','createdAt'])
-      && request.resource.data.name is string
-      && request.resource.data.name.size() > 1 && request.resource.data.name.size() < 80
-      && request.resource.data.email == request.auth.token.email
-      && request.resource.data.role in ['customer','seller','affiliate']
-      && request.resource.data.status == (request.resource.data.role == 'customer' ? 'active' : 'pending')
-      && request.resource.data.createdAt == request.time;
-    allow update: if isAdmin() || (signed() && request.auth.uid == uid
-      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
-      && request.resource.data.name is string
-      && request.resource.data.name.size() > 1 && request.resource.data.name.size() < 80);
-  }
-  match /categories/{id} {
-    allow read: if resource.data.active == true || isAdmin();
-    allow write: if isAdmin();
-  }
-  function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
-  function owns() { return signed() && resource.data.sellerId == request.auth.uid; }
-  function activeSeller() { return signed() && me().role == 'seller' && me().status == 'active'; }
-  function img(l, i) { return l.size() <= i || (l[i] is string && l[i].size() < 130000 && l[i].matches('data:image/jpeg;base64,.*')); }
-  function validProduct() {
-    let d = request.resource.data;
-    return d.keys().hasOnly(['sellerId','name','description','price','mainCategory','categoryId','subcategoryId','images','status','createdAt'])
-      && d.sellerId == request.auth.uid && d.status == 'pending'
-      && d.name is string && d.name.size() <= 80 && d.description is string && d.description.size() <= 1000
-      && d.price is int && d.price > 0
-      && get(/databases/$(db)/documents/categories/$(d.categoryId)).data.parentId == d.mainCategory
-      && (d.subcategoryId == '' || get(/databases/$(db)/documents/categories/$(d.subcategoryId)).data.parentId == d.categoryId)
-      && d.images is list && d.images.size() >= 1 && d.images.size() <= 3 && img(d.images,0) && img(d.images,1) && img(d.images,2);
-  }
-  function at(c, i) { return /databases/$(db)/documents/$(c)/$(i); }
-  function closed(s) { return s in ['cancelled','returned']; }
-  function reserve(vid) {
-    let oid = request.resource.data.lastLogId;
-    let o = getAfter(at('orders', oid)).data;
-    return !exists(at('orders', oid)) && o.variantId == vid && o.customerId == request.auth.uid
-      && request.resource.data.stock == resource.data.stock - o.qty && request.resource.data.stock >= 0;
-  }
-  function restock(vid) {
-    let oid = request.resource.data.lastLogId.split('_')[0];
-    let o = get(at('orders', oid)).data;
-    return request.resource.data.lastLogId == oid + '_r' && o.variantId == vid
-      && !closed(o.status) && closed(getAfter(at('orders', oid)).data.status)
-      && request.resource.data.stock == resource.data.stock + o.qty;
-  }
-  function orderLog(id) {
-    let d = request.resource.data;
-    let v = getAfter(at('productVariants', d.variantId)).data;
-    return signed() && d.actorId == request.auth.uid && d.at == request.time && d.type in ['order','restock']
-      && !exists(at('inventoryLogs', id)) && v.lastLogId == id && d.sellerId == v.sellerId
-      && d.before == get(at('productVariants', d.variantId)).data.stock && d.after == v.stock;
-  }
-  function validOrder(oid) {
-    let d = request.resource.data;
-    let p = get(at('products', d.productId)).data;
-    let r = get(at('shipping', p.sellerId)).data;
-    let v = get(at('productVariants', d.variantId)).data;
-    let after = getAfter(at('productVariants', d.variantId)).data;
-    return d.keys().hasOnly(['customerId','sellerId','productId','variantId','label','qty','price','shipping','total','fullName','phone','wilaya','commune','address','delivery','source','status','history','createdAt'])
-      && d.customerId == request.auth.uid && d.status == 'new' && d.source == 'store' && d.createdAt == request.time
-      && d.history.keys().hasOnly(['new']) && d.history['new'].by == request.auth.uid && d.history['new'].at == request.time
-      && d.qty is int && d.qty >= 1 && d.qty <= 5 && d.delivery in ['home','office']
-      && d.phone.matches('0[0-9]{8,9}') && d.fullName.size() <= 80 && d.label.size() <= 160 && d.address.size() <= 160 && d.commune.size() <= 60
-      && p.status == 'approved' && d.sellerId == p.sellerId && get(at('users', p.sellerId)).data.status == 'active'
-      && d.price == p.price && d.shipping == r.get(['wilayas', d.wilaya], {}).get(d.delivery, r.get(d.delivery, -1))
-      && d.total == d.price * d.qty + d.shipping
-      && v.productId == d.productId && after.lastLogId == oid && after.stock == v.stock - d.qty;
-  }
-  function validMove(oid) {
-    let d = request.resource.data;
-    let o = resource.data;
-    let next = {'new':['review','processing','confirmed','cancelled'], 'review':['processing','confirmed','cancelled'], 'processing':['confirmed','cancelled'], 'confirmed':['preparing','cancelled'], 'preparing':['shipped','cancelled'], 'shipped':['delivered','failed'], 'failed':['returned'], 'delivered':['returned'], 'cancelled':[], 'returned':[]};
-    return d.diff(o).affectedKeys().hasOnly(['status','history','tracking','carrierName','trackingUrl']) && d.status in next[o.status]
-      && d.history.diff(o.history).affectedKeys().hasOnly([d.status])
-      && d.history[d.status].by == request.auth.uid && d.history[d.status].at == request.time
-      && (!closed(d.status) || getAfter(at('productVariants', o.variantId)).data.lastLogId == oid + '_r');
-  }
-  match /orders/{id} {
-    allow read: if signed() && (resource.data.customerId == request.auth.uid || resource.data.sellerId == request.auth.uid || isAdmin());
-    allow create: if signed() && me().role == 'customer' && me().status == 'active' && validOrder(id);
-    allow update: if signed() && validMove(id)
-      && (isAdmin() || (resource.data.sellerId == request.auth.uid && me().status == 'active')
-        || (resource.data.customerId == request.auth.uid && resource.data.status == 'new' && request.resource.data.status == 'cancelled'));
-  }
-  match /shipping/{uid} {
-    allow read: if true;
-    allow create, update: if activeSeller() && request.auth.uid == uid
-      && request.resource.data.keys().hasOnly(['home','office','wilayas','carrierName','carrierMode'])
-      && (!('home' in request.resource.data) || (request.resource.data.home is int && request.resource.data.home >= 0))
-      && (!('office' in request.resource.data) || (request.resource.data.office is int && request.resource.data.office >= 0))
-      && (!('wilayas' in request.resource.data) || request.resource.data.wilayas is map)
-      && (!('carrierName' in request.resource.data) || request.resource.data.carrierName is string)
-      && (!('carrierMode' in request.resource.data) || request.resource.data.carrierMode in ['manual','api']);
-  }
-  match /stores/{uid} {
-    allow read: if signed() && (request.auth.uid == uid || isAdmin());
-    allow create, update: if signed() && request.auth.uid == uid && me().role == 'seller'
-      && request.resource.data.keys().hasOnly(['ownerId','name','wilaya','phone'])
-      && request.resource.data.ownerId == uid;
-  }
-  match /publicStores/{uid} {
-    allow read: if true;
-    allow create, update: if activeSeller() && request.auth.uid == uid
-      && request.resource.data.keys().hasOnly(['ownerId','name','wilaya','updatedAt'])
-      && request.resource.data.ownerId == uid
-      && request.resource.data.name is string && request.resource.data.name.size() > 1
-      && request.resource.data.wilaya is string && request.resource.data.wilaya.size() > 1;
-    allow delete: if false;
-  }
-  match /products/{id} {
-    allow read: if resource.data.status == 'approved' || owns() || isAdmin();
-    allow create: if activeSeller() && validProduct();
-    allow update: if (owns() && activeSeller() && validProduct())
-      || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
-    allow delete: if owns() && activeSeller();
-  }
-  match /productVariants/{id} {
-    allow read: if owns() || isAdmin()
-      || get(/databases/$(db)/documents/products/$(resource.data.productId)).data.status == 'approved';
-    allow update: if signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock','lastLogId'])
-      && (reserve(id) || restock(id));
-    allow create, update: if activeSeller() && request.resource.data.sellerId == request.auth.uid
-      && request.resource.data.keys().hasOnly(['sellerId','productId','size','color','colorHex','stock','minStock','lastLogId'])
-      && get(/databases/$(db)/documents/products/$(request.resource.data.productId)).data.sellerId == request.auth.uid
-      && request.resource.data.size is string && request.resource.data.size.size() > 0 && request.resource.data.size.size() <= 20
-      && request.resource.data.color is string && request.resource.data.color.size() > 0 && request.resource.data.color.size() <= 30
-      && request.resource.data.colorHex is string && request.resource.data.colorHex.matches('^#[0-9a-fA-F]{6}
-      && request.resource.data.minStock is int && request.resource.data.minStock >= 0
-      && (resource == null || (resource.data.sellerId == request.auth.uid
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function me() { return get(/databases/$(db)/documents/users/$(request.auth.uid)).data; }
+    function isAdmin() {
+      return signed() && get(/databases/$(db)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    function activeSeller() {
+      return signed() && me().role == 'seller' && me().status == 'active';
+    }
+    function owns() { return signed() && resource.data.sellerId == request.auth.uid; }
+    function img(list, i) {
+      return list.size() <= i || (list[i] is string && list[i].size() < 130000
+        && list[i].matches('data:image/jpeg;base64,.*'));
+    }
+    function validProduct() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['sellerId','name','description','price','mainCategory','categoryId','subcategoryId','images','status','createdAt'])
+        && d.sellerId == request.auth.uid && d.status == 'pending'
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 80
+        && d.description is string && d.description.size() <= 1000
+        && d.price is int && d.price > 0
+        && get(/databases/$(db)/documents/categories/$(d.categoryId)).data.parentId == d.mainCategory
+        && (d.subcategoryId == '' || get(/databases/$(db)/documents/categories/$(d.subcategoryId)).data.parentId == d.categoryId)
+        && d.images is list && d.images.size() >= 1 && d.images.size() <= 3
+        && img(d.images, 0) && img(d.images, 1) && img(d.images, 2);
+    }
+    function at(collection, id) { return /databases/$(db)/documents/$(collection)/$(id); }
+    function closed(status) { return status in ['cancelled','returned']; }
+    function reserve(variantId) {
+      let orderId = request.resource.data.lastLogId;
+      let order = getAfter(at('orders', orderId)).data;
+      return !exists(at('orders', orderId))
+        && order.variantId == variantId && order.customerId == request.auth.uid
+        && request.resource.data.stock == resource.data.stock - order.qty
+        && request.resource.data.stock >= 0;
+    }
+    function restock(variantId) {
+      let orderId = request.resource.data.lastLogId.split('_')[0];
+      let order = get(at('orders', orderId)).data;
+      return request.resource.data.lastLogId == orderId + '_r'
+        && order.variantId == variantId && !closed(order.status)
+        && closed(getAfter(at('orders', orderId)).data.status)
+        && request.resource.data.stock == resource.data.stock + order.qty;
+    }
+    function orderLog(id) {
+      let d = request.resource.data;
+      let v = getAfter(at('productVariants', d.variantId)).data;
+      return signed() && d.actorId == request.auth.uid && d.at == request.time
+        && d.type in ['order','restock'] && !exists(at('inventoryLogs', id))
+        && v.lastLogId == id && d.sellerId == v.sellerId
+        && d.before == get(at('productVariants', d.variantId)).data.stock
+        && d.after == v.stock;
+    }
+    function validOrder(orderId) {
+      let d = request.resource.data;
+      let p = get(at('products', d.productId)).data;
+      let r = get(at('shipping', p.sellerId)).data;
+      let v = get(at('productVariants', d.variantId)).data;
+      let after = getAfter(at('productVariants', d.variantId)).data;
+      let byWilaya = r.get('wilayas', {});
+      let wilayaRate = byWilaya.get(d.wilaya, {});
+      return d.keys().hasOnly(['customerId','sellerId','productId','variantId','label','qty','price','shipping','total','fullName','phone','wilaya','commune','address','delivery','source','status','history','createdAt'])
+        && d.customerId == request.auth.uid && d.status == 'new' && d.source == 'store'
+        && d.createdAt == request.time
+        && d.history.keys().hasOnly(['new']) && d.history['new'].by == request.auth.uid
+        && d.history['new'].at == request.time
+        && d.qty is int && d.qty >= 1 && d.qty <= 5 && d.delivery in ['home','office']
+        && d.phone.matches('0[0-9]{8,9}') && d.fullName.size() <= 80
+        && d.label.size() <= 160 && d.address.size() <= 160 && d.commune.size() <= 60
+        && p.status == 'approved' && d.sellerId == p.sellerId
+        && get(at('users', p.sellerId)).data.status == 'active'
+        && d.price == p.price
+        && d.shipping == wilayaRate.get(d.delivery, r.get(d.delivery, -1))
+        && d.total == d.price * d.qty + d.shipping
+        && v.productId == d.productId && after.lastLogId == orderId
+        && after.stock == v.stock - d.qty;
+    }
+    function validMove(orderId) {
+      let d = request.resource.data;
+      let o = resource.data;
+      let next = {
+        'new':['review','processing','confirmed','cancelled'],
+        'review':['processing','confirmed','cancelled'],
+        'processing':['confirmed','cancelled'],
+        'confirmed':['preparing','cancelled'],
+        'preparing':['shipped','cancelled'],
+        'shipped':['delivered','failed'],
+        'failed':['returned'],
+        'delivered':['returned'],
+        'cancelled':[],
+        'returned':[]
+      };
+      return d.diff(o).affectedKeys().hasOnly(['status','history','tracking','carrierName','trackingUrl'])
+        && d.status in next[o.status]
+        && d.history.diff(o.history).affectedKeys().hasOnly([d.status])
+        && d.history[d.status].by == request.auth.uid
+        && d.history[d.status].at == request.time
+        && (!closed(d.status) || getAfter(at('productVariants', o.variantId)).data.lastLogId == orderId + '_r');
+    }
+
+    match /users/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || isAdmin());
+      allow create: if signed() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name','email','role','status','createdAt'])
+        && request.resource.data.keys().hasAll(['name','email','role','status','createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 1 && request.resource.data.name.size() < 80
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role in ['customer','seller','affiliate']
+        && request.resource.data.status == (request.resource.data.role == 'customer' ? 'active' : 'pending')
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin() || (signed() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 1 && request.resource.data.name.size() < 80);
+    }
+    match /categories/{id} {
+      allow read: if resource.data.active == true || isAdmin();
+      allow write: if isAdmin();
+    }
+    match /stores/{uid} {
+      allow read: if signed() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if signed() && request.auth.uid == uid && me().role == 'seller'
+        && request.resource.data.keys().hasOnly(['ownerId','name','wilaya','phone'])
+        && request.resource.data.ownerId == uid;
+    }
+    match /publicStores/{uid} {
+      allow read: if true;
+      allow create, update: if activeSeller() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['ownerId','name','wilaya','updatedAt'])
+        && request.resource.data.ownerId == uid
+        && request.resource.data.name is string && request.resource.data.name.size() > 1
+        && request.resource.data.wilaya is string && request.resource.data.wilaya.size() > 1;
+      allow delete: if false;
+    }
+    match /products/{id} {
+      allow read: if resource.data.status == 'approved' || owns() || isAdmin();
+      allow create: if activeSeller() && validProduct();
+      allow update: if (owns() && activeSeller() && validProduct())
+        || (isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+      allow delete: if owns() && activeSeller();
+    }
+    match /productVariants/{id} {
+      allow read: if owns() || isAdmin()
+        || get(at('products', resource.data.productId)).data.status == 'approved';
+      allow update: if signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock','lastLogId'])
+        && (reserve(id) || restock(id));
+      allow create, update: if activeSeller() && request.resource.data.sellerId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['sellerId','productId','size','color','colorHex','stock','minStock','lastLogId'])
+        && get(at('products', request.resource.data.productId)).data.sellerId == request.auth.uid
+        && request.resource.data.size is string && request.resource.data.size.size() > 0 && request.resource.data.size.size() <= 20
+        && request.resource.data.color is string && request.resource.data.color.size() > 0 && request.resource.data.color.size() <= 30
+        && request.resource.data.colorHex is string && request.resource.data.colorHex.matches('^#[0-9a-fA-F]{6}$')
+        && request.resource.data.stock is int && request.resource.data.stock >= 0
+        && request.resource.data.minStock is int && request.resource.data.minStock >= 0
+        && (resource == null || (resource.data.sellerId == request.auth.uid
           && resource.data.productId == request.resource.data.productId
           && resource.data.lastLogId != request.resource.data.lastLogId))
-      && !exists(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId))
-      && getAfter(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId)).data.variantId == id
-      && getAfter(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId)).data.before == (resource == null ? 0 : resource.data.stock)
-      && getAfter(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId)).data.after == request.resource.data.stock;
+        && !exists(at('inventoryLogs', request.resource.data.lastLogId))
+        && getAfter(at('inventoryLogs', request.resource.data.lastLogId)).data.variantId == id
+        && getAfter(at('inventoryLogs', request.resource.data.lastLogId)).data.before == (resource == null ? 0 : resource.data.stock)
+        && getAfter(at('inventoryLogs', request.resource.data.lastLogId)).data.after == request.resource.data.stock;
+    }
+    match /inventoryLogs/{id} {
+      allow read: if owns() || isAdmin();
+      allow create: if orderLog(id) || (activeSeller()
+        && request.resource.data.sellerId == request.auth.uid
+        && request.resource.data.actorId == request.auth.uid
+        && request.resource.data.at == request.time
+        && getAfter(at('productVariants', request.resource.data.variantId)).data.lastLogId == id);
+    }
+    match /shipping/{uid} {
+      allow read: if true;
+      allow create, update: if activeSeller() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['home','office','wilayas','carrierName','carrierMode'])
+        && (!('home' in request.resource.data) || (request.resource.data.home is int && request.resource.data.home >= 0))
+        && (!('office' in request.resource.data) || (request.resource.data.office is int && request.resource.data.office >= 0))
+        && (!('wilayas' in request.resource.data) || request.resource.data.wilayas is map)
+        && (!('carrierName' in request.resource.data) || request.resource.data.carrierName is string)
+        && (!('carrierMode' in request.resource.data) || request.resource.data.carrierMode in ['manual','api']);
+    }
+    match /orders/{id} {
+      allow read: if signed() && (resource.data.customerId == request.auth.uid
+        || resource.data.sellerId == request.auth.uid || isAdmin());
+      allow create: if signed() && me().role == 'customer'
+        && me().status == 'active' && validOrder(id);
+      allow update: if signed() && validMove(id)
+        && (isAdmin() || (resource.data.sellerId == request.auth.uid && me().status == 'active')
+          || (resource.data.customerId == request.auth.uid
+            && resource.data.status == 'new' && request.resource.data.status == 'cancelled'));
+    }
+    match /adminLogs/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.actorId == request.auth.uid;
+    }
   }
-  match /inventoryLogs/{id} {
-    allow read: if owns() || isAdmin();
-    allow create: if orderLog(id);
-    allow create: if activeSeller() && request.resource.data.sellerId == request.auth.uid
-      && request.resource.data.actorId == request.auth.uid && request.resource.data.at == request.time
-      && getAfter(/databases/$(db)/documents/productVariants/$(request.resource.data.variantId)).data.lastLogId == id;
-  }
-  match /adminLogs/{id} {
-    allow read: if isAdmin();
-    allow create: if isAdmin() && request.resource.data.actorId == request.auth.uid;
-  }
-  // كل ما عدا ذلك مرفوض حتى مرحلته
- }
-}
-)
-      && request.resource.data.stock is int && request.resource.data.stock >= 0
-      && request.resource.data.minStock is int && request.resource.data.minStock >= 0
-      && (resource == null || (resource.data.sellerId == request.auth.uid
-          && resource.data.productId == request.resource.data.productId
-          && resource.data.lastLogId != request.resource.data.lastLogId))
-      && !exists(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId))
-      && getAfter(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId)).data.variantId == id
-      && getAfter(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId)).data.before == (resource == null ? 0 : resource.data.stock)
-      && getAfter(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId)).data.after == request.resource.data.stock;
-  }
-  match /inventoryLogs/{id} {
-    allow read: if owns() || isAdmin();
-    allow create: if orderLog(id);
-    allow create: if activeSeller() && request.resource.data.sellerId == request.auth.uid
-      && request.resource.data.actorId == request.auth.uid && request.resource.data.at == request.time
-      && getAfter(/databases/$(db)/documents/productVariants/$(request.resource.data.variantId)).data.lastLogId == id;
-  }
-  match /adminLogs/{id} {
-    allow read: if isAdmin();
-    allow create: if isAdmin() && request.resource.data.actorId == request.auth.uid;
-  }
-  // كل ما عدا ذلك مرفوض حتى مرحلته
- }
 }
