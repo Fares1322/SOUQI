@@ -11,7 +11,7 @@ function render(){
  const id=location.hash.slice(1),q=$('q').value.trim().toLowerCase(),all=cats.some(c=>!c.parentId)?cats:[...fallback,...cats],cur=all.find(c=>c.id===id),subs=all.filter(c=>(c.parentId||'')===id);
  const list=q?all.filter(c=>names(c.id).toLowerCase().includes(q)).slice(0,12):subs.length?subs:all.filter(c=>c.parentId===cur?.parentId);
  const back=cur?[link({id:cur.parentId||'',name:'رجوع'})]:[];
- $('cats').replaceChildren(...back,...list.map(c=>link(c,c.id===id)));$('where').textContent=cur?.name||'المنتجات';
+ $('cats').replaceChildren(...back,...list.map(c=>link(c,c.id===id)));const where=$('where');if(where)where.textContent=cur?.name||'المنتجات';
  const found=(id?shown:products).filter(p=>[p.name,names(p.mainCategory),names(p.categoryId),names(p.subcategoryId)].join(' ').toLowerCase().includes(q));
  $('products').replaceChildren(...found.map(p=>{const card=el('article');if(p.images?.[0]){const i=el('img');i.src=p.images[0];i.alt=p.name;i.loading='lazy';card.append(i);}const more=el('a','التفاصيل والطلب');more.href='product.html?id='+encodeURIComponent(p.id);const shop=stores.find(s=>s.id===p.sellerId);card.append(el('h3',p.name),el('b',p.price+' دج'));if(shop){const store=el('a',shop.name+' · '+shop.wilaya);store.href='store.html?id='+encodeURIComponent(shop.id);store.className='product-store-link';card.append(store);}card.append(el('br'),more);return card;}));
  $('empty').hidden=found.length>0;
