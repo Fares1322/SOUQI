@@ -1,5 +1,5 @@
-const CACHE = 'souqi-shell-v2';
-const SHELL = ['./','./index.html','./auth.html','./cart.html','./orders.html','./product.html','./seller.html','./admin.html','./categories.html','./css/style.css','./manifest.webmanifest','./assets/souqi-mark.svg'];
+const CACHE = 'souqi-shell-v3';
+const SHELL = ['./','./index.html','./auth.html','./cart.html','./orders.html','./product.html','./seller.html','./seller-store.html','./seller-products.html','./seller-inventory.html','./seller-logs.html','./admin.html','./categories.html','./css/style.css','./manifest.webmanifest','./assets/souqi-mark.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });
