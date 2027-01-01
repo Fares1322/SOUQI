@@ -17,3 +17,15 @@ export const errorText = e => ({
   image: 'أضف صورة صالحة للمنتج.',
   'permission-denied': 'ليست لديك صلاحية لهذه العملية.'
 }[e.code || e.message] || 'تعذر إتمام العملية. أعد المحاولة.');
+
+
+// Separate Firebase app keeps the seller/admin login untouched during guest checkout.
+export async function guestSession() {
+  const [app, A, F] = await Promise.all(['app','auth','firestore'].map(n => import(`${V}firebase-${n}.js`)));
+  let guestApp;
+  try { guestApp = app.getApp('souqi-guest'); }
+  catch { guestApp = app.initializeApp(firebaseConfig, 'souqi-guest'); }
+  const auth = A.getAuth(guestApp);
+  if (!auth.currentUser || !auth.currentUser.isAnonymous) await A.signInAnonymously(auth);
+  return { auth, db: F.getFirestore(guestApp), uid: auth.currentUser.uid };
+}
