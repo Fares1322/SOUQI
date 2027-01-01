@@ -12,7 +12,7 @@ try {
     const pick = el('select'), qty = el('input', null, { type:'number', min:1, max:5, value:1 });
     const swatches = el('div', null, { className:'product-swatches', role:'group', 'aria-label':'ألوان المنتج' });
     const colors = [...new Map(vs.map(d => [d.data().colorHex || d.data().color, d.data()])).values()];
-    for (const c of colors) { const dot=el('span',null,{className:'color-dot',title:c.color,style:'background-color:'+( /^#[0-9a-f]{6}$/i.test(c.colorHex||'') ? c.colorHex : '#888888')}); swatches.append(dot); }
+    for (const c of colors) { const dot=el('button',null,{type:'button',className:'color-dot',title:c.color,style:'background-color:'+( /^#[0-9a-f]{6}$/i.test(c.colorHex||'') ? c.colorHex : '#888888'),onclick:()=>{const match=vs.find(d=>(d.data().colorHex||d.data().color)===(c.colorHex||c.color));if(match)pick.value=match.id;}}); swatches.append(dot); }
     pick.append(...vs.map(d => el('option', `${d.data().size}، ${d.data().color}`, { value:d.id })));
     const add = el('button', vs.length ? 'أضف إلى السلة' : 'نفد المخزون', { className:'main', disabled:!vs.length, onclick: () => {
       const n = Math.floor(Number(qty.value)), v = vs.find(d => d.id === pick.value).data();
