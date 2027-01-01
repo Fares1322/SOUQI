@@ -41,7 +41,7 @@ guard(['customer','seller','admin'],async({F,db,user,me,all})=>{
    li.append(top,el('p',o.label+' × '+o.qty+'. المنتج '+o.price*o.qty+'، التوصيل '+o.shipping+'، المجموع '+o.total+' دج',{className:'order-product-line'}),el('p',o.fullName+'، '+o.phone+'، '+o.wilaya+'، '+o.commune+'، '+o.address+' ('+(o.delivery==='home'?'المنزل':'المكتب')+')'));
    if(o.tracking){li.append(el('p','شركة التوصيل: '+(o.carrierName||'غير محددة')+' — التتبع: '+(o.tracking||'')));if(o.trackingUrl)li.append(el('a','فتح رابط التتبع',{href:o.trackingUrl,target:'_blank',rel:'noopener'}));}
    const next=me.role==='customer'?(o.status==='new'?['cancelled']:[]):(NEXT[o.status]||[]);
-   if(next.includes('shipped')&&isSeller)li.append(el('div',null,{className:'tracking-fields'}),);
+   if(next.includes('shipped')&&isSeller)li.append(el('div',null,{className:'tracking-fields'}));
    if(next.includes('shipped')&&isSeller){const fields=li.querySelector('.tracking-fields');fields.append(el('input',null,{id:'carrier-'+o.id,placeholder:'شركة التوصيل',maxLength:60}),el('input',null,{id:'track-'+o.id,placeholder:'رقم التتبع',maxLength:100}),el('input',null,{id:'url-'+o.id,placeholder:'رابط التتبع (اختياري)',type:'url'}));}
    if(next.length){const actions=el('div',null,{className:'order-actions'});for(const s of next){const btn=el('button',AR[s],{type:'button',className:s==='delivered'?'complete-order':'',onclick:()=>{btn.disabled=true;move(o,s).catch(e=>{fail(e);btn.disabled=false;});}});actions.append(btn);}li.append(actions);}
    else if(o.status==='delivered')li.append(el('p','✓ تم التسليم — الطلب مغلق',{className:'order-closed'}));
