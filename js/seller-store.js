@@ -1,0 +1,2 @@
+import { $,on,guard } from './common.js';
+guard('seller',async({F,db,user})=>{const f=$('store'),ref=F.doc(db,'stores',user.uid);$('app').hidden=false;const d=(await F.getDoc(ref)).data()||{};for(const k of ['name','wilaya','phone'])f[k].value=d[k]||'';on(f,async()=>F.setDoc(ref,{ownerId:user.uid,name:f.name.value.trim(),wilaya:f.wilaya.value.trim(),phone:f.phone.value.trim()}));});
