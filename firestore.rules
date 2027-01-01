@@ -73,7 +73,7 @@ service cloud.firestore {
       && d.qty is int && d.qty >= 1 && d.qty <= 5 && d.delivery in ['home','office']
       && d.phone.matches('0[0-9]{8,9}') && d.fullName.size() <= 80 && d.label.size() <= 160 && d.address.size() <= 160 && d.commune.size() <= 60
       && p.status == 'approved' && d.sellerId == p.sellerId && get(at('users', p.sellerId)).data.status == 'active'
-      && d.price == p.price && d.shipping == r.get(['wilayas', d.wilaya], r)[d.delivery]
+      && d.price == p.price && d.shipping == r.get(['wilayas', d.wilaya], {}).get(d.delivery, r.get(d.delivery, -1))
       && d.total == d.price * d.qty + d.shipping
       && v.productId == d.productId && after.lastLogId == oid && after.stock == v.stock - d.qty;
   }
@@ -81,7 +81,7 @@ service cloud.firestore {
     let d = request.resource.data;
     let o = resource.data;
     let next = {'new':['review','processing','confirmed','cancelled'], 'review':['processing','confirmed','cancelled'], 'processing':['confirmed','cancelled'], 'confirmed':['preparing','cancelled'], 'preparing':['shipped','cancelled'], 'shipped':['delivered','failed'], 'failed':['returned'], 'delivered':['returned'], 'cancelled':[], 'returned':[]};
-    return d.diff(o).affectedKeys().hasOnly(['status','history','tracking']) && d.status in next[o.status]
+    return d.diff(o).affectedKeys().hasOnly(['status','history','tracking','carrierName','trackingUrl']) && d.status in next[o.status]
       && d.history.diff(o.history).affectedKeys().hasOnly([d.status])
       && d.history[d.status].by == request.auth.uid && d.history[d.status].at == request.time
       && (!closed(d.status) || getAfter(at('productVariants', o.variantId)).data.lastLogId == oid + '_r');
@@ -96,9 +96,12 @@ service cloud.firestore {
   match /shipping/{uid} {
     allow read: if true;
     allow create, update: if activeSeller() && request.auth.uid == uid
-      && request.resource.data.keys().hasOnly(['home','office','wilayas'])
-      && request.resource.data.home is int && request.resource.data.home >= 0
-      && request.resource.data.office is int && request.resource.data.office >= 0;
+      && request.resource.data.keys().hasOnly(['home','office','wilayas','carrierName','carrierMode'])
+      && (!('home' in request.resource.data) || (request.resource.data.home is int && request.resource.data.home >= 0))
+      && (!('office' in request.resource.data) || (request.resource.data.office is int && request.resource.data.office >= 0))
+      && (!('wilayas' in request.resource.data) || request.resource.data.wilayas is map)
+      && (!('carrierName' in request.resource.data) || request.resource.data.carrierName is string)
+      && (!('carrierMode' in request.resource.data) || request.resource.data.carrierMode in ['manual','api']);
   }
   match /stores/{uid} {
     allow read: if signed() && (request.auth.uid == uid || isAdmin());
@@ -119,8 +122,35 @@ service cloud.firestore {
     allow update: if signed() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock','lastLogId'])
       && (reserve(id) || restock(id));
     allow create, update: if activeSeller() && request.resource.data.sellerId == request.auth.uid
-      && request.resource.data.keys().hasOnly(['sellerId','productId','size','color','stock','minStock','lastLogId'])
+      && request.resource.data.keys().hasOnly(['sellerId','productId','size','color','colorHex','stock','minStock','lastLogId'])
       && get(/databases/$(db)/documents/products/$(request.resource.data.productId)).data.sellerId == request.auth.uid
+      && request.resource.data.size is string && request.resource.data.size.size() > 0 && request.resource.data.size.size() <= 20
+      && request.resource.data.color is string && request.resource.data.color.size() > 0 && request.resource.data.color.size() <= 30
+      && request.resource.data.colorHex is string && request.resource.data.colorHex.matches('^#[0-9a-fA-F]{6}
+      && request.resource.data.minStock is int && request.resource.data.minStock >= 0
+      && (resource == null || (resource.data.sellerId == request.auth.uid
+          && resource.data.productId == request.resource.data.productId
+          && resource.data.lastLogId != request.resource.data.lastLogId))
+      && !exists(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId))
+      && getAfter(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId)).data.variantId == id
+      && getAfter(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId)).data.before == (resource == null ? 0 : resource.data.stock)
+      && getAfter(/databases/$(db)/documents/inventoryLogs/$(request.resource.data.lastLogId)).data.after == request.resource.data.stock;
+  }
+  match /inventoryLogs/{id} {
+    allow read: if owns() || isAdmin();
+    allow create: if orderLog(id);
+    allow create: if activeSeller() && request.resource.data.sellerId == request.auth.uid
+      && request.resource.data.actorId == request.auth.uid && request.resource.data.at == request.time
+      && getAfter(/databases/$(db)/documents/productVariants/$(request.resource.data.variantId)).data.lastLogId == id;
+  }
+  match /adminLogs/{id} {
+    allow read: if isAdmin();
+    allow create: if isAdmin() && request.resource.data.actorId == request.auth.uid;
+  }
+  // كل ما عدا ذلك مرفوض حتى مرحلته
+ }
+}
+)
       && request.resource.data.stock is int && request.resource.data.stock >= 0
       && request.resource.data.minStock is int && request.resource.data.minStock >= 0
       && (resource == null || (resource.data.sellerId == request.auth.uid

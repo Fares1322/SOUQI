@@ -10,12 +10,15 @@ try {
     const pid = new URLSearchParams(location.search).get('id'), p = await get('products', pid);
     const vs = (await F.getDocs(F.query(F.collection(db,'productVariants'), F.where('productId','==',pid)))).docs.filter(d => d.data().stock > 0);
     const pick = el('select'), qty = el('input', null, { type:'number', min:1, max:5, value:1 });
+    const swatches = el('div', null, { className:'product-swatches', role:'group', 'aria-label':'ألوان المنتج' });
+    const colors = [...new Map(vs.map(d => [d.data().colorHex || d.data().color, d.data()])).values()];
+    for (const c of colors) { const dot=el('button',null,{type:'button',className:'color-dot',title:c.color,style:'background-color:'+( /^#[0-9a-f]{6}$/i.test(c.colorHex||'') ? c.colorHex : '#888888'),onclick:()=>{const match=vs.find(d=>(d.data().colorHex||d.data().color)===(c.colorHex||c.color));if(match)pick.value=match.id;}}); swatches.append(dot); }
     pick.append(...vs.map(d => el('option', `${d.data().size}، ${d.data().color}`, { value:d.id })));
     const add = el('button', vs.length ? 'أضف إلى السلة' : 'نفد المخزون', { className:'main', disabled:!vs.length, onclick: () => {
       const n = Math.floor(Number(qty.value)), v = vs.find(d => d.id === pick.value).data();
       if (n < 1 || n > 5 || n > v.stock) return say('الكمية غير متوفرة (5 كحد أقصى).');
       write([...read().filter(i => i.vid !== pick.value), { pid, vid:pick.value, qty:n, label:`${p.name}، ${v.size}، ${v.color}` }]); say('أضيف إلى السلة.'); } });
-    $('item').append(...p.images.map(src => el('img', null, { src, alt:p.name, width:200 })), el('h1', p.name), el('p', p.description), el('b', `${p.price} دج`), pick, qty, add);
+    $('item').append(...p.images.map(src => el('img', null, { src, alt:p.name, width:200 })), el('h1', p.name), el('p', p.description), el('b', `${p.price} دج`), swatches, pick, qty, add);
   } else {
     const f = $('checkout');
     f.wilaya.append(el('option', 'اختر الولاية', { value:'' }), ...WILAYAS.map(w => el('option', w)));
@@ -25,7 +28,7 @@ try {
         const li = el('li', `${i.label} × ${i.qty} `);
         try {
           const p = await get('products', i.pid), r = await get('shipping', p.sellerId);
-          const ship = r ? (r.wilayas[f.wilaya.value] || r)[f.delivery.value] : null;
+          const ship = r ? ((r.wilayas?.[f.wilaya.value]?.[f.delivery.value] ?? r[f.delivery.value])) : null;
           Object.assign(i, { price:p.price, sellerId:p.sellerId, ship });
           li.append(el('b', ship === null ? `${p.price * i.qty} دج، البائع لم يحدد التوصيل بعد` : `${p.price * i.qty} + توصيل ${ship} = ${p.price * i.qty + ship} دج`));
         } catch { li.append(el('b','لم يعد متوفراً')); }

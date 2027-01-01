@@ -1,0 +1,2 @@
+import { $,el,guard } from './common.js';
+guard('seller',async({all,F,user})=>{$('app').hidden=false;const logs=(await all('inventoryLogs',F.where('sellerId','==',user.uid))).sort((a,b)=>(b.at?.toMillis?.()||0)-(a.at?.toMillis?.()||0));$('logs').replaceChildren(...logs.map(x=>el('li',new Date(x.at.toMillis()).toLocaleString('ar-DZ')+' — '+x.color+' / '+x.size+' — '+x.before+' ← '+x.after+' — '+(x.reason||x.type))));if(!logs.length)$('logs').append(el('li','لا توجد حركات مخزون بعد.'));});
